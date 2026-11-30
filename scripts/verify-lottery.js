@@ -1199,13 +1199,14 @@ async function main() {
         assert(rule.includes(blockedAgencyCode) && rule.includes('không tính vào a/b'));
       }
       const entry = input(db);
-      const firstResponse = (await request('/api/spin', 'POST', entry)).data;
+      const fixtureEngine = createLottery(db);
+      const firstResponse = fixtureEngine.spin(entry);
       assert.equal(firstResponse.cycleNumber, 1);
       assert.equal(Object.hasOwn(firstResponse, 'campaignId'), false);
       const first = latest(db);
       assert.equal(first.rule_version, 'phone-v3');
       const secondEntry = input(db, phoneFor(1), 'DL002');
-      await request('/api/spin', 'POST', secondEntry);
+      fixtureEngine.spin(secondEntry);
       const second = latest(db);
       const filtered = await request(`/api/admin/spins?q=${entry.entryCode}`, 'GET', undefined, true);
       assert.equal(filtered.data.spins[0].canUndo, false);
@@ -1226,7 +1227,7 @@ async function main() {
       assert.equal(history.data.history[0].bank_name, entry.bankName);
       assert.equal(history.data.history[0].bank_account_number, entry.bankAccountNumber);
       assert.equal(history.data.history[0].bank_account_holder_name, entry.bankAccountHolderName);
-      assert.equal((await request('/api/spin', 'POST', secondEntry)).data.spinNumber, 2);
+      assert.equal(fixtureEngine.spin(secondEntry).spinNumber, 2);
       assert.equal((await request('/api/admin/stats', 'GET', undefined, true)).data.stats.participantCount, 1);
       const prize = db.prepare("SELECT * FROM prizes WHERE code = 'NHAT'").get();
       assert.equal((await request(`/api/admin/prizes/${prize.id}`, 'DELETE', undefined, true)).status, 409);
@@ -1258,32 +1259,19 @@ async function main() {
         { milestone: 14, eligible_count: 1, gold_count: 0 },
         { milestone: 25, eligible_count: 1, gold_count: 1 },
       ]);
-      const old50 = db.prepare("SELECT remaining_quantity FROM prizes WHERE code = 'MAYMAN2'").get().remaining_quantity;
-      db.prepare("UPDATE prizes SET remaining_quantity = 0, total_quantity = used_quantity WHERE code = 'MAYMAN2'").run();
-      const failedEntry = input(db, phoneFor(999));
-      const beforeFailed = snapshot(db);
-      const failed = await request('/api/spin', 'POST', failedEntry);
-      assert.equal(failed.status, 409);
-      assert.equal(failed.data.success, false);
-      assert.equal(failed.data.error, 'OUT_OF_STOCK');
-      assert.equal(failed.data.message, 'Quà tặng hiện đã hết. Mã dự thưởng của bạn chưa được sử dụng và lượt quay chưa bị trừ. Vui lòng liên hệ đại lý hoặc ban tổ chức để được hỗ trợ và thử lại sau.');
-      assert.equal(snapshot(db), beforeFailed);
-      db.prepare("UPDATE prizes SET remaining_quantity = ?, total_quantity = used_quantity + ? WHERE code = 'MAYMAN2'").run(old50, old50);
-      db.prepare('INSERT INTO phone_participants VALUES (?, 2)').run(phoneFor(999));
-      db.prepare("UPDATE prizes SET remaining_quantity = 0, total_quantity = used_quantity WHERE code = 'MAYMAN1'").run();
-      const fallback = await request('/api/spin', 'POST', failedEntry);
-      assert.equal(fallback.status, 200);
-      assert.equal(fallback.data.prize.id, db.prepare("SELECT id FROM prizes WHERE code = 'MAYMAN2'").get().id);
-      assert.equal(latest(db, phoneFor(999)).decision_reason, 'OUT_OF_STOCK_50K');
-      const fallbackExport = await dispatch('/api/admin/export-spins', 'GET', undefined, true);
-      const fallbackWorkbook = xlsx.read(fallbackExport.body, { type: 'buffer' });
-      const fallbackRows = xlsx.utils.sheet_to_json(fallbackWorkbook.Sheets[fallbackWorkbook.SheetNames[0]]);
-      const exportedFallback = fallbackRows.find(row => Object.values(row).includes(failedEntry.entryCode));
-      assert(exportedFallback);
-      assert(Object.values(exportedFallback).includes('MAYMAN2'));
+      const unusedEntry = input(db, phoneFor(999));
+      const unchanged = JSON.stringify(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(({ name }) => db.prepare(`SELECT * FROM ${name} ORDER BY rowid`).all()));
+      for (const payload of [unusedEntry, unusedEntry, {}, null, undefined, { entryCode: unusedEntry.entryCode }, { phone: 'bad' }]) {
+        for (const endpoint of ['/api/spin', '/api/spin/']) {
+          const response = await request(endpoint, 'POST', payload);
+          assert.equal(response.status, 404);
+          assert.deepEqual(response.data, { success: false, error: 'NOT_FOUND', message: '404 — Không tìm thấy trang.' });
+          assert.equal(JSON.stringify(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(({ name }) => db.prepare(`SELECT * FROM ${name} ORDER BY rowid`).all())), unchanged);
+        }
+      }
     });
-    await check('UI hết kho: thông báo tiếng Việt, giữ dữ liệu nhập và bật lại nút quay', async () => {
-      const message = 'Quà tặng hiện đã hết. Mã dự thưởng của bạn chưa được sử dụng và lượt quay chưa bị trừ. Vui lòng liên hệ đại lý hoặc ban tổ chức để được hỗ trợ và thử lại sau.';
+    await check('UI 404: thông báo tiếng Việt, giữ dữ liệu nhập và bật lại nút quay', async () => {
+      const message = '404 — Không tìm thấy trang.';
       const fields = Object.fromEntries(Object.entries({ phone: '0900000001', adress: 'Địa chỉ kiểm thử', 'entry-code': 'TESTONLY', 'bank-name': 'Ngân hàng kiểm thử', 'bank-account-number': '00123456789', 'bank-account-holder-name': 'Nguyễn Thị Ánh' }).map(([key, value]) => [key, { value }]));
       const before = JSON.stringify(fields);
       const button = { textContent: 'QUAY THƯỞNG', disabled: false };
@@ -1298,16 +1286,20 @@ async function main() {
         submitForm: { addEventListener: (event, callback) => { assert.equal(event, 'submit'); handler = callback; }, querySelector: () => button },
         provinceHidden: { value: 'Hà Nội' }, agencyHidden: { value: 'DL001' },
         currentAgencies: [{ code: 'DL001', name: 'Đại lý kiểm thử' }],
-        apiFetch: async () => ({ json: async () => ({ success: false, error: 'OUT_OF_STOCK', message }) }),
+        apiFetch: async () => ({ json: async () => ({ success: false, error: 'NOT_FOUND', message }) }),
         showAlert: (...args) => alerts.push(args),
         console: { error: error => { throw error; } },
       });
       new Script(source.slice(start, end)).runInContext(context);
       await handler({ preventDefault() {} });
       assert.equal(alerts.length, 1);
-      assert.equal(alerts[0][0], 'Tạm thời chưa thể quay thưởng');
+      assert.equal(alerts[0][0], '404 — Không tìm thấy trang.');
       assert.equal(alerts[0][1], message);
-      assert(!alerts[0].join(' ').includes('OUT_OF_STOCK'));
+      assert(!alerts[0].join(' ').includes('NOT_FOUND'));
+      const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+      const form = html.match(/<form[^>]*id="submit-form"[\s\S]*?<\/form>/)[0];
+      assert(!/\bdisabled\b|\binert\b/.test(form));
+      assert(!html.includes('campaign-ended-overlay'));
       assert.equal(JSON.stringify(fields), before);
       assert.equal(button.disabled, false);
       assert.equal(button.textContent, 'QUAY THƯỞNG');
