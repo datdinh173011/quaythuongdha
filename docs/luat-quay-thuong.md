@@ -1,5 +1,7 @@
 # Luật quay thưởng DHA — theo SĐT
 
+> **Trạng thái hiện tại:** form vẫn hiển thị bình thường; POST `/api/spin` luôn trả HTTP 404 với thông báo “404 — Không tìm thấy trang.”, không lưu lượt, dùng mã, chọn quà hoặc trừ kho. Tra cứu lịch sử, admin và đồng bộ tiếp tục hoạt động. Không cần migration hoặc biến môi trường mới.
+
 Phiên bản luật: **phone-v3**. Cập nhật công thức: **2026-11-09**. Cập nhật hết kho: **2026-11-24**.
 
 Tài liệu mô tả code hiện tại, không xác nhận database vận hành đã chuyển đổi. Không có kỳ thưởng; SĐT chuẩn hóa là khóa người tham gia duy nhất. Phiên bản luật chỉ phục vụ kiểm toán, không chia/reset bộ đếm.

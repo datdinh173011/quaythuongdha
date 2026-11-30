@@ -1,5 +1,7 @@
 # Quay thưởng DHA — BioAmicus
 
+> **Trạng thái hiện tại:** form vẫn hiển thị bình thường; POST `/api/spin` luôn trả HTTP 404 với thông báo “404 — Không tìm thấy trang.”, không lưu lượt, dùng mã, chọn quà hoặc trừ kho. Tra cứu lịch sử, admin và đồng bộ tiếp tục hoạt động. Không cần migration hoặc biến môi trường mới.
+
 > Bản cập nhật ngân hàng cần migration `bank-details-v1`, danh mục được duyệt và bộ ảnh mới trước khi phát hành. Xem [hướng dẫn triển khai và đầu vào còn thiếu](docs/bank-details-release.md). Không chạy migration khi server/worker còn ghi dữ liệu.
 
 Ứng dụng quay thưởng bằng mã dự thưởng, gồm giao diện người tham gia và trang quản trị. Một tiến trình Node.js phục vụ cả giao diện, API và tác vụ đồng bộ Google Sheets; dữ liệu được lưu trong SQLite trên máy chạy ứng dụng.
