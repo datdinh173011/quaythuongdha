@@ -1,6 +1,6 @@
 # Luật quay thưởng DHA — theo SĐT
 
-> **Trạng thái hiện tại:** form vẫn hiển thị bình thường; POST `/api/spin` luôn trả HTTP 404 với thông báo “404 — Không tìm thấy trang.”, không lưu lượt, dùng mã, chọn quà hoặc trừ kho. Tra cứu lịch sử, admin và đồng bộ tiếp tục hoạt động. Không cần migration hoặc biến môi trường mới.
+> **Trạng thái hiện tại (01/12/2026):** chương trình quay đã mở lại trong code. POST `/api/spin` xử lý theo luật hiện hành, trả quà, lưu lịch sử, trừ kho, tăng lượt và dùng mã trong cùng transaction. Không có lớp phủ hoặc chặn 404 cố định; không cần migration hay biến môi trường mới cho lần mở lại này. Trạng thái vận hành phụ thuộc việc triển khai và restart service.
 
 Phiên bản luật: **phone-v3**. Cập nhật công thức: **2026-11-09**. Cập nhật hết kho: **2026-11-24**.
 

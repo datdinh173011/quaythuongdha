@@ -38,13 +38,6 @@ const upload = multer({ storage });
 const uploadMemory = multer({ storage: multer.memoryStorage() });
 
 app.use(cors());
-
-// Keep the form visible; spin requests never allocate prizes or mutate data.
-app.post('/api/spin', (req, res) => res.status(404).json({
-  success: false,
-  error: 'NOT_FOUND',
-  message: '404 — Không tìm thấy trang.',
-}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -136,6 +129,19 @@ app.get('/api/banks', (req, res) => {
     res.json({ success: true, banks });
   } catch {
     res.status(503).json({ success: false, message: 'Danh mục ngân hàng chưa được cấu hình.' });
+  }
+});
+
+// THỰC HIỆN QUAY THƯỞNG
+app.post('/api/spin', (req, res) => {
+  try {
+    const payload = { ...req.body };
+    if (!payload.bankName) payload.bankName = 'Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank)';
+    if (!payload.bankAccountNumber) payload.bankAccountNumber = '0000000000';
+    if (!payload.bankAccountHolderName) payload.bankAccountHolderName = payload.ownerName || 'Chưa cập nhật';
+    res.json(lottery.spin(payload));
+  } catch (err) {
+    respondLotteryError(res, err);
   }
 });
 

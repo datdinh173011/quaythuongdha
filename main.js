@@ -369,8 +369,7 @@ submitForm.addEventListener("submit", async function (event) {
     const result = await res.json();
 
     if (!result.success) {
-      const title = result.error === 'NOT_FOUND' ? '404 — Không tìm thấy trang.'
-        : result.error === 'OUT_OF_STOCK' ? 'Tạm thời chưa thể quay thưởng' : 'Không Thể Quay Thưởng';
+      const title = result.error === 'OUT_OF_STOCK' ? 'Tạm thời chưa thể quay thưởng' : 'Không Thể Quay Thưởng';
       showAlert(title, result.message || "Đã có lỗi xảy ra.", "❌");
       return;
     }
